@@ -39,8 +39,12 @@ func simulate(commands: Dictionary, delta: float) -> void:
 			continue
 		var command: PlayerCommand = commands.get(fighter.fighter_id, PlayerCommand.new())
 		fighter.simulate_movement(command, delta)
-		if command.cycle_weapon:
-			fighter.cycle_weapon()
+		if command.cycle_weapon or command.weapon_next:
+			fighter.cycle_weapon(1)
+		if command.weapon_previous:
+			fighter.cycle_weapon(-1)
+		if command.weapon_slot >= 0:
+			fighter.select_weapon(command.weapon_slot)
 		if command.attack_down:
 			try_attack(fighter)
 		if command.grenade:
@@ -58,7 +62,7 @@ func simulate(commands: Dictionary, delta: float) -> void:
 	_check_match_over()
 
 func try_attack(fighter: Fighter) -> void:
-	if not fighter.alive or fighter.attack_cooldown > 0.0 or match_over:
+	if not fighter.alive or fighter.attack_cooldown > 0.0 or fighter.is_blocking or match_over:
 		return
 	var item := fighter.equipped_item()
 	if item == null or item.kind not in [ItemDefinition.Kind.MELEE, ItemDefinition.Kind.RANGED]:
@@ -73,14 +77,14 @@ func try_attack(fighter: Fighter) -> void:
 		return
 	for other in get_alive_enemies(fighter):
 		var offset := other.position - fighter.position
-		if absf(offset.y) > 70.0 or absf(offset.x) > item.attack_range:
+		if offset.length() > item.attack_range:
 			continue
-		if absf(offset.x) > 18.0 and signf(offset.x) != float(fighter.facing):
+		if offset.length_squared() > 18.0 * 18.0 and offset.normalized().dot(fighter.aim_direction) < 0.35:
 			continue
-		apply_damage(other, item.damage, fighter.fighter_id, fighter.facing, item.knockback)
+		apply_damage(other, item.damage, fighter.fighter_id, offset.normalized(), item.knockback)
 
 func try_throw_grenade(fighter: Fighter) -> void:
-	if not fighter.alive or fighter.grenades <= 0 or fighter.grenade_cooldown > 0.0 or match_over:
+	if not fighter.alive or fighter.grenades <= 0 or fighter.grenade_cooldown > 0.0 or fighter.is_blocking or match_over:
 		return
 	var item := catalog.get_item("grenade")
 	if item == null:
@@ -92,7 +96,7 @@ func try_throw_grenade(fighter: Fighter) -> void:
 	add_child(grenade)
 	grenades.append(grenade)
 
-func apply_damage(target: Fighter, amount: float, attacker_id: int, hit_direction: float = 0.0, knockback: float = 0.0) -> void:
+func apply_damage(target: Fighter, amount: float, attacker_id: int, hit_direction: Vector2 = Vector2.ZERO, knockback: float = 0.0) -> void:
 	if not target.alive or match_over:
 		return
 	var applied := target.take_damage(amount, attacker_id, hit_direction, knockback)
@@ -109,7 +113,7 @@ func explode(at: Vector2, attacker_id: int, item: ItemDefinition) -> void:
 		if distance > item.explosion_radius:
 			continue
 		var strength := 1.0 - 0.55 * distance / item.explosion_radius
-		apply_damage(fighter, item.damage * strength, attacker_id, signf(offset.x), item.knockback * strength)
+		apply_damage(fighter, item.damage * strength, attacker_id, offset.normalized(), item.knockback * strength)
 
 func spawn_pickup(item_id: String, at: Vector2) -> LootPickup:
 	var item := catalog.get_item(item_id)

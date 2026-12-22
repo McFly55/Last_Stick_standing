@@ -11,8 +11,8 @@ func setup(shooter: Fighter, item_definition: ItemDefinition) -> void:
 	owner_id = shooter.fighter_id
 	fuse = item.fuse_time
 	color = item.color
-	position = shooter.position + Vector2(shooter.facing * 28.0, -30.0)
-	velocity = Vector2(shooter.facing * 360.0, -360.0)
+	position = shooter.position + Vector2(0.0, -30.0) + shooter.aim_direction * 28.0
+	velocity = shooter.aim_direction * 380.0 + Vector2(0.0, -180.0)
 	collision_layer = 0
 	collision_mask = 1
 	var collision := CollisionShape2D.new()

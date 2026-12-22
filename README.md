@@ -1,11 +1,15 @@
 # Last Stick Standing
 
-Ein erweiterbarer 2D-Battle-Royale-Prototyp für Linux, entwickelt mit Godot 4. Zwei Personen spielen lokal an einer Tastatur gegen einen Bot. Gesammelt werden Waffen, Rüstungen und Granaten; gewonnen hat der letzte überlebende Kämpfer.
+Ein erweiterbarer 2D-Battle-Royale-Prototyp für Linux, entwickelt mit Godot 4. Ein Spieler kann gegen einen Bot antreten; optional spielen zwei Personen lokal gegen einen Bot. Gesammelt werden Waffen, Rüstungen und Granaten; gewonnen hat der letzte überlebende Kämpfer.
 
 ## Enthalten im Prototyp
 
 - Side-Scrolling-Level mit einer gemeinsamen, dynamischen Kamera und von unten passierbaren Plattformen
-- zwei unabhängige lokale Tastaturbelegungen und ein Bot mit Loot- und Kampfverhalten
+- ein Hauptmenü mit Moduswahl, Steuerungseditor und Beenden-Option
+- ein oder zwei lokale Spieler sowie ein Bot mit Loot- und Kampfverhalten
+- freie Mausziele mit Fadenkreuz; alternativ vier konfigurierbare Ziel-Tasten pro Spieler
+- Ducken/Sliden und richtungsabhängiges Blocken
+- separat pro Spieler umbelegbare Tastatur-, Maustasten- und Mausrad-Belegungen mit Speicherung
 - Faustkampf, Schwert und Pistole
 - leichte und schwere Rüstung mit Schadenreduktion und Haltbarkeit
 - Wurfgranaten mit Zündzeit, Explosionsradius und Schaden mit Abstandsdämpfung
@@ -32,17 +36,27 @@ godot --headless --path . --import
 godot --path .
 ```
 
-## Steuerung
+## Menü und Steuerung
+
+Beim Start erscheint das Hauptmenü. Dort wählst du **1 Spieler gegen Bot** oder **2 Spieler lokal + Bot**. Über **Steuerung anpassen** öffnest du den Editor. Wähle oben den Spieler und den Zielmodus, klicke eine Belegung an und drücke anschließend die neue Taste, Maustaste oder das Mausrad. **Esc** bricht die Eingabe ab. **Standard für Spieler** und **Alle Standard** stellen die Standardbelegung wieder her. Die Profile werden unter `user://input_settings.cfg` gespeichert und beim nächsten Start geladen.
+
+### Standardbelegung
 
 | Aktion | Spieler 1 | Spieler 2 |
 | --- | --- | --- |
-| Bewegen | A / D | Pfeil links / rechts |
-| Springen | W | Pfeil hoch |
-| Angreifen | F | K |
-| Waffe wechseln | Q | J |
-| Granate werfen | G | L |
+| Links / rechts laufen | A / D | J / L |
+| Ducken / Sliden | S | K |
+| Springen | Leertaste | I |
+| Angriff | Linker Mausklick | Enter |
+| Blocken / Sekundär | Rechter Mausklick | Shift |
+| Waffe wechseln | Mausrad hoch/runter | N / M |
+| Direkter Waffen-Slot | 1–6 | F1–F6 |
+| Granate werfen | G | O |
+| Zielen | Maus mit Fadenkreuz | Pfeiltasten |
 
-Loot wird bei Berührung automatisch aufgenommen. **R** startet eine neue Runde, **Esc** beendet das Spiel. Die Pistole hat im Prototyp keine Munitionsbegrenzung.
+Spieler 1 zielt standardmäßig mit der Maus in alle Richtungen; Charakter, Nahkampf und Projektile folgen dem Zielvektor. Spieler 2 nutzt standardmäßig die Pfeiltasten zum Zielen, da nur eine Maus vorhanden ist. Beide Spieler können im Menü zwischen **Maus / Fadenkreuz** und **Ziel-Tasten** wechseln und jede Belegung individuell anpassen. Doppelte Belegungen werden beim Zuweisen getauscht; **R** (Neustart) und **Esc** (Hauptmenü) sind reserviert.
+
+Loot wird bei Berührung automatisch aufgenommen. **R** startet eine neue Runde, **Esc** öffnet das Hauptmenü. Die Pistole hat im Prototyp keine Munitionsbegrenzung.
 
 ## Nativen Linux-Export erzeugen
 
@@ -62,7 +76,7 @@ godot --headless --path . --import
 godot --headless --path . --script res://tests/test_runner.gd
 ```
 
-Der Testrunner lädt die echte Hauptszene und prüft unter anderem beide lokalen Eingaben, Bewegung und Plattform-Sprünge, Loot, Rüstung, Nah- und Fernkampf, Granaten, Bot-Verhalten über eine längere Runde sowie die Siegbedingung.
+Der Testrunner lädt Menü und echte Spielszene und prüft unter anderem Standard- und umbelegte Eingaben, Speichern/Laden der Profile, beide Spielmodi, Bewegung, Slide und Blockrichtung, freie Zielvektoren, Waffen-Slots, Plattform-Sprünge, Loot, Rüstung, Nah- und Fernkampf, Granaten, Bot-Verhalten über eine längere Runde sowie die Siegbedingung.
 
 ## Inhalte erweitern
 
@@ -77,7 +91,7 @@ Die Typen `MELEE`, `RANGED`, `ARMOR` und `GRENADE` verwenden vorhandene Verhalte
 
 ### Charaktere
 
-In `resources/characters/` bestimmen `.tres`-Dateien Gesundheit, Tempo, Sprungkraft, Startwaffe und Farbe. Die Liste `character_definitions` der Hauptszene legt die teilnehmenden Charaktere fest. Die ersten beiden Einträge erhalten lokale Eingaben, alle weiteren werden von Bots gesteuert.
+In `resources/characters/` bestimmen `.tres`-Dateien Gesundheit, Tempo, Sprungkraft, Startwaffe und Farbe. Die Liste `character_definitions` der Hauptszene legt die teilnehmenden Charaktere fest. Die ersten Einträge erhalten entsprechend der Menü-Moduswahl lokale Eingaben, alle weiteren werden von Bots gesteuert.
 
 ### Level
 
@@ -85,14 +99,14 @@ In `resources/levels/` definieren `.tres`-Dateien Weltgröße, solide Rechtecke,
 
 ## Architektur und späterer Netzwerkbetrieb
 
-`PlayerCommand` ist der einzige Eingabetyp für Menschen und Bots und lässt sich über `to_dict()` und `from_dict()` serialisieren. `LocalInputProvider` und `BotController` erzeugen diese Befehle. `BattleMatch.simulate()` führt sie zentriert in der festen Physikrate von 60 Hz aus; die Kampfregeln lesen keine Tastatur direkt.
+`PlayerCommand` ist der einzige Eingabetyp für Menschen und Bots und lässt sich über `to_dict()` und `from_dict()` serialisieren. `LocalInputProvider` und `BotController` erzeugen diese Befehle. `InputSettings` verwaltet die persistenten Profile und übersetzt sie in Godot-`InputMap`-Aktionen; `GameSession` hält die Auswahl zwischen Menü und Spielszene. `BattleMatch.simulate()` führt die Befehle zentriert in der festen Physikrate von 60 Hz aus; die Kampfregeln lesen keine Tastatur direkt.
 
 Für einen späteren host-autorativen LAN-/Online-Modus können Clients ihre serialisierten Befehle an einen Host senden. Der Host führt `BattleMatch.simulate()` aus und repliziert anschließend den Spielzustand. Netzwerktransport, Snapshots, Interpolation und Latenzbehandlung sind im Prototyp bewusst noch nicht enthalten; die vorhandene Trennung vermeidet aber, dass Eingabegeräte und Bots direkt in den Kampfregeln verdrahtet sind.
 
 ## Projektstruktur
 
-- `scenes/`: aufstartbare Hauptszene
-- `scripts/core/`: Befehle und Eingaben von Mensch und Bot
+- `scenes/`: Hauptmenü und Spielszene
+- `scripts/core/`: Befehle, Eingaben, gespeicherte Steuerungsprofile und Sitzungsauswahl
 - `scripts/data/`: Datenmodelle für Items, Charaktere und Level
 - `scripts/`: Match-Regeln, Physik, Kamera und HUD
 - `resources/`: editierbare Spielinhalte

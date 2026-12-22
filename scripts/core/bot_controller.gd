@@ -35,7 +35,10 @@ func sample(battle_match, fighter: Fighter, delta: float) -> PlayerCommand:
 	var engaging := target != null and (pickup == null or not needs_loot)
 	var destination := target.position if engaging else pickup.position
 	var offset := destination - fighter.position
-	command.aim_axis = signf(offset.x)
+	command.aim_direction = offset.normalized() if offset.length_squared() > 0.01 else fighter.aim_direction
+	command.aim_position = destination
+	command.has_aim_position = true
+	command.aim_axis = command.aim_direction.x
 	var weapon := fighter.equipped_item()
 	if weapon == null:
 		return command
@@ -56,9 +59,9 @@ func sample(battle_match, fighter: Fighter, delta: float) -> PlayerCommand:
 			command.move_axis = strafe_direction * 0.35
 		var vertical_distance := absf(offset.y)
 		if weapon.kind == ItemDefinition.Kind.MELEE:
-			command.attack_down = distance <= weapon.attack_range and vertical_distance < 70.0
+			command.attack_down = offset.length() <= weapon.attack_range and vertical_distance < 100.0
 		else:
-			command.attack_down = distance <= weapon.attack_range and vertical_distance < 140.0
+			command.attack_down = offset.length() <= weapon.attack_range and vertical_distance < 240.0
 		if fighter.grenades > 0 and grenade_timer <= 0.0 and distance > 180.0 and distance < 480.0 and vertical_distance < 140.0:
 			command.grenade = true
 			grenade_timer = random.randf_range(2.5, 4.0)

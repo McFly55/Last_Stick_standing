@@ -10,8 +10,8 @@ var color: Color = Color.WHITE
 
 func setup(shooter: Fighter, item: ItemDefinition) -> void:
 	owner_id = shooter.fighter_id
-	position = shooter.position + Vector2(shooter.facing * 30.0, -10.0)
-	velocity = Vector2(shooter.facing * item.projectile_speed, 0.0)
+	position = shooter.position + Vector2(0.0, -10.0) + shooter.aim_direction * 30.0
+	velocity = shooter.aim_direction * item.projectile_speed
 	damage = item.damage
 	knockback = item.knockback
 	remaining_life = item.attack_range / item.projectile_speed
@@ -29,7 +29,7 @@ func simulate(delta: float, battle_match: BattleMatch) -> void:
 		position = hit.position
 		var collider = hit.collider
 		if collider is Fighter:
-			battle_match.apply_damage(collider, damage, owner_id, signf(velocity.x), knockback)
+			battle_match.apply_damage(collider, damage, owner_id, velocity.normalized(), knockback)
 		battle_match.spawn_effect(position, 14.0, color, 0.18)
 		queue_free()
 		return

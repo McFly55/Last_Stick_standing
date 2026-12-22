@@ -10,33 +10,100 @@ const CHARACTERS = [
 
 var checks: int = 0
 var failures: Array[String] = []
+var test_settings_path: String = "user://test_input_settings.cfg"
 
 func _initialize() -> void:
 	call_deferred("_run")
 
 func _run() -> void:
+	_configure_test_session()
+	await _test_menu_and_input_settings()
 	await _test_main_scene_and_local_input()
 	_test_catalog_and_command_serialization()
 	await _test_movement_and_jump()
+	await _test_slide_and_block()
 	await _test_platform_reachability()
 	await _test_pickups()
 	await _test_armor()
 	await _test_melee()
 	await _test_ranged_attack()
+	await _test_directional_ranged_attack()
+	await _test_weapon_slots()
 	await _test_grenade()
 	await _test_bot()
 	await _test_bot_round()
 	await _test_victory()
 	if failures.is_empty():
 		print("OK: %d Prüfungen bestanden" % checks)
-		quit(0)
 	else:
 		for failure in failures:
 			printerr("FEHLER: " + failure)
 		printerr("%d von %d Prüfungen fehlgeschlagen" % [failures.size(), checks])
-		quit(1)
+	if FileAccess.file_exists(test_settings_path):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(test_settings_path))
+	quit(0 if failures.is_empty() else 1)
+
+func _configure_test_session() -> void:
+	GameSession.input_settings = InputSettings.new()
+	GameSession.input_settings.storage_path = test_settings_path
+	GameSession.input_settings.apply_to_input_map()
+	GameSession.local_player_count = 2
+	if FileAccess.file_exists(test_settings_path):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(test_settings_path))
+
+func _test_menu_and_input_settings() -> void:
+	var settings := GameSession.get_input_settings()
+	_check(settings.get_binding(1, "left") == {"type": "key", "code": int(KEY_A)}, "Standard: A läuft links")
+	_check(settings.get_binding(1, "right") == {"type": "key", "code": int(KEY_D)}, "Standard: D läuft rechts")
+	_check(settings.get_binding(1, "slide") == {"type": "key", "code": int(KEY_S)}, "Standard: S duckt und slidet")
+	_check(settings.get_binding(1, "jump") == {"type": "key", "code": int(KEY_SPACE)}, "Standard: Leertaste springt")
+	_check(settings.get_binding(1, "attack") == {"type": "mouse", "button": int(MOUSE_BUTTON_LEFT)}, "Standard: Linksklick angreift")
+	_check(settings.get_binding(1, "block") == {"type": "mouse", "button": int(MOUSE_BUTTON_RIGHT)}, "Standard: Rechtsklick blockt")
+	_check(settings.get_binding(1, "weapon_next") == {"type": "mouse", "button": int(MOUSE_BUTTON_WHEEL_DOWN)}, "Standard: Mausrad wechselt Waffen")
+	_check(settings.get_binding(1, "weapon_1") == {"type": "key", "code": int(KEY_1)}, "Standard: Zahlenreihe wählt Waffen-Slots")
+	var scene := load("res://scenes/menu.tscn") as PackedScene
+	var menu := scene.instantiate()
+	root.add_child(menu)
+	await process_frame
+	_check(menu.main_page.visible and not menu.controls_page.visible, "Das Spiel startet mit einem Hauptmenü")
+	menu._show_controls()
+	_check(menu.controls_page.visible and menu.bindings_list.get_child_count() > 10, "Das Menü bietet eine scrollbare Steuerungsliste")
+	menu.capturing_player = 1
+	menu.capturing_action = "left"
+	var remap := InputEventKey.new()
+	remap.physical_keycode = KEY_X
+	remap.pressed = true
+	menu._input(remap)
+	_check(settings.get_binding(1, "left") == {"type": "key", "code": int(KEY_X)}, "Das Menü übernimmt eine neue Tastenbelegung")
+	var mapped_events := InputMap.action_get_events(settings.action_name(1, "left"))
+	_check(mapped_events.size() == 1 and mapped_events[0] is InputEventKey and mapped_events[0].physical_keycode == KEY_X, "Die Umbelegung wird auch in der aktiven InputMap angewendet")
+	var reserved := InputEventKey.new()
+	reserved.physical_keycode = KEY_R
+	_check(not settings.set_binding(1, "left", reserved), "Die reservierte Neustart-Taste kann nicht doppelt belegt werden")
+	var logical_key := InputEventKey.new()
+	logical_key.keycode = KEY_Z
+	var logical_data := InputSettings.event_to_data(logical_key)
+	var logical_roundtrip := InputSettings.event_from_data(logical_data)
+	_check(logical_roundtrip is InputEventKey and logical_roundtrip.keycode == KEY_Z and logical_roundtrip.physical_keycode == 0, "Logische Tastenkürzel bleiben von physischen Tastenpositionen unterscheidbar")
+	_check(settings.save_to_disk() == OK, "Steuerungsprofile lassen sich speichern")
+	var loaded := InputSettings.new()
+	loaded.storage_path = test_settings_path
+	_check(loaded.load_from_disk() and loaded.get_binding(1, "left") == {"type": "key", "code": int(KEY_X)}, "Gespeicherte Belegungen werden wieder geladen")
+	var conflict := InputEventKey.new()
+	conflict.physical_keycode = KEY_J
+	_check(settings.set_binding(1, "left", conflict) and settings.get_binding(2, "left") == {"type": "key", "code": int(KEY_X)}, "Ein Tastenkonflikt tauscht die Belegungen profilübergreifend")
+	var reset_conflict := InputEventKey.new()
+	reset_conflict.physical_keycode = KEY_A
+	settings.set_binding(2, "left", reset_conflict)
+	settings.reset_player(1)
+	_check(settings.get_binding(1, "left") == {"type": "key", "code": int(KEY_A)} and settings.get_binding(2, "left") == {"type": "key", "code": int(KEY_J)}, "Der Spieler-Reset tauscht Konflikte statt Tasten doppelt zu belegen")
+	menu.queue_free()
+	await process_frame
+	settings.reset_defaults()
+	settings.apply_to_input_map()
 
 func _test_main_scene_and_local_input() -> void:
+	GameSession.local_player_count = 2
 	var scene := load("res://scenes/main.tscn") as PackedScene
 	var main := scene.instantiate()
 	root.add_child(main)
@@ -48,6 +115,7 @@ func _test_main_scene_and_local_input() -> void:
 	_check(main.hud.battle_match == main.battle_match, "Das HUD ist an das Match gebunden")
 	_check(main.providers[1] is LocalInputProvider and main.providers[2] is LocalInputProvider, "Beide lokalen Spieler haben Eingabe-Provider")
 	_check(main.providers[3] is BotController, "Der dritte Kämpfer wird vom Bot gesteuert")
+	_check(main.providers[1].mouse_aim and not main.providers[2].mouse_aim and main.hud._mouse_aim_enabled(), "Spieler 1 nutzt Mausziele und Spieler 2 standardmäßig Ziel-Tasten")
 	Input.action_press("p1_right")
 	var command_p1: PlayerCommand = main.providers[1].sample(main.battle_match, main.battle_match.fighters[0], 1.0 / 60.0)
 	Input.action_release("p1_right")
@@ -58,6 +126,16 @@ func _test_main_scene_and_local_input() -> void:
 	_check(is_equal_approx(command_p2.move_axis, -1.0), "Spieler 2 wird unabhängig über die zweite Tastenbelegung gesteuert")
 	main.queue_free()
 	await process_frame
+	GameSession.local_player_count = 1
+	var single_scene := load("res://scenes/main.tscn") as PackedScene
+	var single_main := single_scene.instantiate()
+	root.add_child(single_main)
+	single_main.set_physics_process(false)
+	await process_frame
+	_check(single_main.battle_match.fighters.size() == 2 and single_main.providers[2] is BotController, "Der Ein-Spieler-Modus startet mit Spieler und Bot")
+	single_main.queue_free()
+	await process_frame
+	GameSession.local_player_count = 2
 
 func _test_catalog_and_command_serialization() -> void:
 	_check(CATALOG.items.size() == 6, "Der Item-Katalog enthält alle sechs Prototyp-Items")
@@ -67,12 +145,21 @@ func _test_catalog_and_command_serialization() -> void:
 	original.sequence = 42
 	original.move_axis = -0.75
 	original.aim_axis = 1.0
+	original.aim_direction = Vector2(0.6, 0.8)
+	original.aim_position = Vector2(120.0, 240.0)
+	original.has_aim_position = true
 	original.jump = true
+	original.slide_down = true
 	original.attack_down = true
+	original.block_down = true
 	original.grenade = true
 	original.cycle_weapon = true
+	original.weapon_next = true
+	original.weapon_previous = true
+	original.weapon_slot = 2
 	var copy := PlayerCommand.from_dict(original.to_dict())
-	_check(copy.sequence == 42 and is_equal_approx(copy.move_axis, -0.75) and copy.jump and copy.attack_down and copy.grenade and copy.cycle_weapon, "Spielbefehle lassen sich für einen zukünftigen Netzwerk-Transport serialisieren")
+	_check(copy.sequence == 42 and is_equal_approx(copy.move_axis, -0.75) and copy.jump and copy.slide_down and copy.attack_down and copy.block_down and copy.grenade and copy.cycle_weapon and copy.weapon_next and copy.weapon_previous and copy.weapon_slot == 2, "Spielbefehle lassen sich für einen zukünftigen Netzwerk-Transport serialisieren")
+	_check(copy.aim_direction.is_equal_approx(Vector2(0.6, 0.8)) and copy.aim_position.is_equal_approx(Vector2(120.0, 240.0)) and copy.has_aim_position, "Auch freie Zielvektoren und Zielpositionen werden serialisiert")
 
 func _test_movement_and_jump() -> void:
 	var battle_match := _create_match()
@@ -91,6 +178,37 @@ func _test_movement_and_jump() -> void:
 	jump.jump = true
 	battle_match.simulate({1: jump}, 1.0 / 60.0)
 	_check(fighter.velocity.y < 0.0, "Ein Sprungbefehl erzeugt Aufwärtsbewegung")
+	await _destroy_match(battle_match)
+
+func _test_slide_and_block() -> void:
+	var battle_match := _create_match()
+	var fighter := battle_match.fighters[0]
+	fighter.position = Vector2(500.0, 608.0)
+	battle_match.simulate({}, 1.0 / 60.0)
+	await physics_frame
+	var run := PlayerCommand.new()
+	run.move_axis = 1.0
+	for index in range(12):
+		battle_match.simulate({1: run}, 1.0 / 60.0)
+		await physics_frame
+	var slide := PlayerCommand.new()
+	slide.move_axis = 1.0
+	slide.slide_down = true
+	battle_match.simulate({1: slide}, 1.0 / 60.0)
+	_check(fighter.is_ducking and fighter.is_sliding and is_equal_approx(fighter.body_shape.size.y, 36.0), "S startet aus der Bewegung einen Slide mit verkleinerter Kollision")
+	var release := PlayerCommand.new()
+	battle_match.simulate({1: release}, 1.0 / 60.0)
+	_check(not fighter.is_ducking and is_equal_approx(fighter.body_shape.size.y, 64.0), "Loslassen von S stellt die stehende Kollision wieder her")
+	fighter.aim_direction = Vector2.LEFT
+	fighter.is_blocking = true
+	fighter.give_weapon("sword")
+	battle_match.try_attack(fighter)
+	_check(is_equal_approx(fighter.attack_cooldown, 0.0), "Blocken verhindert einen gleichzeitigen Angriff")
+	var blocked := fighter.take_damage(40.0, 2, Vector2.RIGHT)
+	_check(is_equal_approx(blocked, 10.0) and is_equal_approx(fighter.health, 90.0), "Blocken reduziert einen Treffer aus der Blickrichtung um 75 Prozent")
+	fighter.aim_direction = Vector2.RIGHT
+	var unblocked := fighter.take_damage(40.0, 2, Vector2.RIGHT)
+	_check(is_equal_approx(unblocked, 40.0), "Blocken schützt nicht vor Treffern aus dem Rücken")
 	await _destroy_match(battle_match)
 
 func _test_platform_reachability() -> void:
@@ -179,6 +297,39 @@ func _test_ranged_attack() -> void:
 		if target.health < 100.0:
 			break
 	_check(target.health < 100.0, "Ein Projektil trifft einen Gegner über die Physikabfrage")
+	await _destroy_match(battle_match)
+
+func _test_directional_ranged_attack() -> void:
+	var battle_match := _create_match()
+	var attacker := battle_match.fighters[0]
+	attacker.position = Vector2(500.0, 608.0)
+	attacker.aim_direction = Vector2(0.6, 0.8).normalized()
+	attacker.give_weapon("pistol")
+	battle_match.try_attack(attacker)
+	_check(battle_match.projectiles.size() == 1 and battle_match.projectiles[0].velocity.is_equal_approx(attacker.aim_direction * 900.0), "Die Pistole feuert in die freie Maus- beziehungsweise Zielrichtung")
+	await _destroy_match(battle_match)
+
+func _test_weapon_slots() -> void:
+	var battle_match := _create_match()
+	var fighter := battle_match.fighters[0]
+	fighter.give_weapon("sword")
+	fighter.give_weapon("pistol")
+	var slot := PlayerCommand.new()
+	slot.weapon_slot = 0
+	battle_match.simulate({1: slot}, 1.0 / 60.0)
+	_check(fighter.equipped_item().id == "fists", "Zahlen-Slot 1 wählt die erste Waffe")
+	var next := PlayerCommand.new()
+	next.weapon_next = true
+	battle_match.simulate({1: next}, 1.0 / 60.0)
+	_check(fighter.equipped_item().id == "sword", "Mausrad beziehungsweise Nächste-Waffe wechselt zyklisch")
+	var previous := PlayerCommand.new()
+	previous.weapon_previous = true
+	battle_match.simulate({1: previous}, 1.0 / 60.0)
+	_check(fighter.equipped_item().id == "fists", "Vorherige-Waffe wechselt in die andere Richtung")
+	var direct := PlayerCommand.new()
+	direct.weapon_slot = 2
+	battle_match.simulate({1: direct}, 1.0 / 60.0)
+	_check(fighter.equipped_item().id == "pistol", "Ein Zahlen-Slot wählt direkt die entsprechende Waffe")
 	await _destroy_match(battle_match)
 
 func _test_grenade() -> void:

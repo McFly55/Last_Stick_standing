@@ -15,32 +15,39 @@ const DEFAULT_CHARACTERS = [
 @onready var hud: GameHud = $HUDLayer/HUD
 
 var providers: Dictionary = {}
+var settings: InputSettings
 
 func _ready() -> void:
-	_setup_input_actions()
+	settings = GameSession.get_input_settings()
+	settings.apply_to_input_map()
 	if character_definitions.is_empty():
-		for character in DEFAULT_CHARACTERS:
-			character_definitions.append(character)
+		character_definitions.append(DEFAULT_CHARACTERS[0])
+		if GameSession.local_player_count >= 2:
+			character_definitions.append(DEFAULT_CHARACTERS[1])
+		character_definitions.append(DEFAULT_CHARACTERS[2])
 	battle_match.setup(level_definition, item_catalog, character_definitions)
 	for index in range(character_definitions.size()):
 		var fighter_id := index + 1
-		if index == 0:
-			providers[fighter_id] = LocalInputProvider.new("p1")
-		elif index == 1:
-			providers[fighter_id] = LocalInputProvider.new("p2")
+		if index < GameSession.local_player_count:
+			providers[fighter_id] = LocalInputProvider.new(fighter_id, settings.get_aim_mode(fighter_id) == "mouse")
 		else:
 			providers[fighter_id] = BotController.new()
 	camera.bind(battle_match)
-	hud.bind(battle_match)
+	hud.bind(battle_match, settings, GameSession.local_player_count)
+	Input.mouse_mode = Input.MOUSE_MODE_CONFINED_HIDDEN if _has_mouse_aim() else Input.MOUSE_MODE_VISIBLE
+
+func _exit_tree() -> void:
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
 func _physics_process(delta: float) -> void:
+	if Input.is_action_just_pressed("menu"):
+		get_tree().change_scene_to_file("res://scenes/menu.tscn")
+		return
 	if Input.is_action_just_pressed("restart"):
 		get_tree().reload_current_scene()
 		return
-	if Input.is_action_just_pressed("quit"):
-		get_tree().quit()
-		return
 	if battle_match.match_over:
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 		return
 	var commands: Dictionary = {}
 	for fighter in battle_match.fighters:
@@ -50,26 +57,8 @@ func _physics_process(delta: float) -> void:
 		commands[fighter.fighter_id] = provider.sample(battle_match, fighter, delta) if provider != null else PlayerCommand.new()
 	battle_match.simulate(commands, delta)
 
-func _setup_input_actions() -> void:
-	_bind_action("p1_left", KEY_A)
-	_bind_action("p1_right", KEY_D)
-	_bind_action("p1_jump", KEY_W)
-	_bind_action("p1_attack", KEY_F)
-	_bind_action("p1_cycle", KEY_Q)
-	_bind_action("p1_grenade", KEY_G)
-	_bind_action("p2_left", KEY_LEFT)
-	_bind_action("p2_right", KEY_RIGHT)
-	_bind_action("p2_jump", KEY_UP)
-	_bind_action("p2_attack", KEY_K)
-	_bind_action("p2_cycle", KEY_J)
-	_bind_action("p2_grenade", KEY_L)
-	_bind_action("restart", KEY_R)
-	_bind_action("quit", KEY_ESCAPE)
-
-func _bind_action(action: StringName, key: Key) -> void:
-	if not InputMap.has_action(action):
-		InputMap.add_action(action)
-	if InputMap.action_get_events(action).is_empty():
-		var event := InputEventKey.new()
-		event.physical_keycode = key
-		InputMap.action_add_event(action, event)
+func _has_mouse_aim() -> bool:
+	for index in range(mini(GameSession.local_player_count, character_definitions.size())):
+		if settings.get_aim_mode(index + 1) == "mouse":
+			return true
+	return false
