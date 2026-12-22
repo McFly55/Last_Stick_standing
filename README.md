@@ -23,7 +23,14 @@ sudo pacman -S godot
 ./run.sh
 ```
 
-Alternativ funktioniert `godot --path .` im Repository-Verzeichnis. Über die Umgebungsvariable `GODOT_BIN` kann ein anderes Godot-Binary angegeben werden.
+`run.sh` importiert das Projekt vor jedem Start im Headless-Modus. Dadurch wird auch in einem frischen Checkout der von Godot benötigte Cache für globale Skriptklassen erzeugt. Über die Umgebungsvariable `GODOT_BIN` kann ein anderes Godot-Binary angegeben werden. Das Spiel benötigt keine Root-Rechte; starte es daher ohne `sudo`.
+
+Für einen direkten Aufruf ist nach dem Klonen und nach Änderungen an globalen Skriptklassen einmalig dieser Import nötig:
+
+```bash
+godot --headless --path . --import
+godot --path .
+```
 
 ## Steuerung
 
@@ -51,6 +58,7 @@ Das Skript nutzt `GODOT_BIN`, `godot` oder `godot4` und erzeugt ein eigenständi
 ## Tests
 
 ```bash
+godot --headless --path . --import
 godot --headless --path . --script res://tests/test_runner.gd
 ```
 

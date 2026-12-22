@@ -20,6 +20,7 @@ if [ -z "$godot_bin" ]; then
 	exit 1
 fi
 
+"$godot_bin" --headless --path . --import
 mkdir -p build
 "$godot_bin" --headless --path . --export-release "Linux" build/last-stick-standing.x86_64
 printf '%s\n' 'Fertig: build/last-stick-standing.x86_64'
