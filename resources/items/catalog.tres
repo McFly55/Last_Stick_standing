@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="ItemCatalog" load_steps=9 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/item_catalog.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/data/item_definition.gd" id="8"]
+[ext_resource type="Resource" path="res://resources/items/fists.tres" id="2"]
+[ext_resource type="Resource" path="res://resources/items/sword.tres" id="3"]
+[ext_resource type="Resource" path="res://resources/items/pistol.tres" id="4"]
+[ext_resource type="Resource" path="res://resources/items/light_armor.tres" id="5"]
+[ext_resource type="Resource" path="res://resources/items/heavy_armor.tres" id="6"]
+[ext_resource type="Resource" path="res://resources/items/grenade.tres" id="7"]
+
+[resource]
+script = ExtResource("1")
+items = Array[ExtResource("8")]([ExtResource("2"), ExtResource("3"), ExtResource("4"), ExtResource("5"), ExtResource("6"), ExtResource("7")])

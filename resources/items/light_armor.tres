@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="ItemDefinition" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/item_definition.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "light_armor"
+display_name = "Leichte Rüstung"
+kind = 2
+armor_absorption = 0.2
+armor_durability = 45.0
+color = Color(0.3, 0.65, 1, 1)
+description = "Reduziert Schaden um 20 Prozent, bis ihre Haltbarkeit erschöpft ist."

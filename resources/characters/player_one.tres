@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="CharacterDefinition" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/character_definition.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "player_one"
+display_name = "Spieler 1"
+max_health = 100.0
+move_speed = 260.0
+jump_force = 720.0
+starting_weapon = "fists"
+color = Color(0.3, 0.65, 1, 1)

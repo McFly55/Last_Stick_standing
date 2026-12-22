@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="ItemDefinition" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/item_definition.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "pistol"
+display_name = "Pistole"
+kind = 1
+damage = 18.0
+cooldown = 0.32
+attack_range = 620.0
+projectile_speed = 900.0
+knockback = 90.0
+color = Color(1, 0.8, 0.3, 1)
+description = "Feuert horizontale Projektile. Im Prototyp ohne Munition."

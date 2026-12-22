@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="ItemDefinition" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/item_definition.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "heavy_armor"
+display_name = "Schwere Rüstung"
+kind = 2
+armor_absorption = 0.35
+armor_durability = 80.0
+color = Color(0.8, 0.55, 1, 1)
+description = "Reduziert Schaden um 35 Prozent und hält mehr Aufpralle aus."
